@@ -1,0 +1,45 @@
+# docker-compose.yml — Assessment Sandbox
+# Usage:
+#   docker compose up sandbox        → network-isolated (default, safest)
+#   docker compose up sandbox-net    → with internet (only if assessment needs it)
+
+services:
+
+  # ── SAFE MODE: no network access ──────────────────────────────
+  sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: assessment-sandbox:latest
+    container_name: assessment-sandbox
+    network_mode: none                  # no outbound connections at all
+    read_only: false                    # allow writes inside container
+    volumes:
+      - ../repo:/sandbox/repo:ro        # mount repo read-only
+      - sandbox-work:/sandbox/work      # writable scratch space
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN                           # needed for some npm installs
+      - SETUID
+      - SETGID
+    stdin_open: true
+    tty: true
+    working_dir: /sandbox/repo
+
+  # ── NET MODE: internet allowed (use sparingly) ─────────────────
+  sandbox-net:
+    extends:
+      service: sandbox
+    container_name: assessment-sandbox-net
+    network_mode: bridge                # standard Docker networking
+    environment:
+      - SANDBOX_NET=true
+
+volumes:
+  sandbox-work:
+    driver: local
